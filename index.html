@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workout Planner</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // ============================================
+    // CONSTANTS & DATA
+    // ============================================
+
+    const EQUIPMENT_LABELS = {
+      bodyweight: 'Bodyweight',
+      dumbbells: 'Dumbbells',
+      kettlebell: 'Kettlebell',
+      barbell: 'Barbell',
+      bands: 'Resistance Bands',
+      pullup_bar: 'Pull-up Bar',
+      bench: 'Bench',
+      box: 'Box/Step',
+      cable: 'Cable Machine',
+      trx: 'TRX/Suspension',
+    };
+
+    const WORKOUT_TYPES = {
+      sit: { label: 'Sprint Intervals (SIT)', color: 'red', description: '10-30s all-out efforts' },
+      upper: { label: 'Upper Body Strength', color: 'purple', description: 'Push & pull movements' },
+      lower: { label: 'Lower Body Strength', color: 'indigo', description: 'Squat & hinge patterns' },
+      plyo: { label: 'Plyometrics', color: 'orange', description: 'Jump training for power' },
+      mobility: { label: 'Mobility & Core', color: 'green', description: 'Foundation work' },
+    };
+
+    const ALL_EQUIPMENT = ['bodyweight', 'dumbbells', 'kettlebell', 'barbell', 'bands', 'pullup_bar', 'bench', 'box', 'cable', 'trx'];
+    const TIME_OPTIONS = [15, 20, 30, 45, 60];
+
+    // ============================================
+    // EXPANDED EXERCISE DATABASE
+    // ============================================
+
+    const exercises = [
+      // ============================================
+      // SPRINT INTERVAL TRAINING (SIT) - 20+ exercises
+      // ============================================
+      { id: 'sit-burpees', name: 'Burpees', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Full body explosive movement', formCues: 'Chest touches floor • Jump feet wide when going down • Fully extend hips at top • Land soft on jumps', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-mountain-climbers', name: 'Mountain Climbers', category: 'sit', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Drive knees to chest rapidly in plank', formCues: 'Hands under shoulders • Hips level with shoulders (no pike) • Drive knees toward chest, not out • Keep core tight', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-high-knees', name: 'High Knees', category: 'sit', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Run in place, driving knees high', formCues: 'Knees to hip height • Stay on balls of feet • Pump arms opposite to legs • Stay upright, dont lean back', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-squat-jumps', name: 'Squat Jumps', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Explosive squat to jump', formCues: 'Squat to parallel or below • Explode up through heels • Land soft with bent knees • Arms swing for momentum', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-speed-skaters', name: 'Speed Skaters', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Lateral bounds side to side', formCues: 'Push off outside foot • Land softly on opposite leg • Touch floor with opposite hand • Stay low in athletic stance', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-sprint-in-place', name: 'Sprint in Place', category: 'sit', equipment: ['bodyweight'], difficulty: 'beginner', description: 'All-out running in place', formCues: 'Drive knees high • Pump arms hard • Stay on balls of feet • Lean slightly forward', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-jumping-jacks', name: 'Jumping Jacks', category: 'sit', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Classic cardio movement', formCues: 'Land soft with slight knee bend • Arms fully overhead • Keep core engaged • Rhythmic breathing', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-butt-kicks', name: 'Butt Kicks', category: 'sit', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Run in place, heels to glutes', formCues: 'Heels kick up to glutes • Stay upright • Quick turnover • Arms pump naturally', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-tuck-jumps', name: 'Tuck Jumps', category: 'sit', equipment: ['bodyweight'], difficulty: 'advanced', description: 'Jump high, bring knees to chest', formCues: 'Explode vertically • Pull knees to chest at peak • Land soft with bent knees • Reset between reps if needed', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-plyo-lunges', name: 'Jumping Lunges', category: 'sit', equipment: ['bodyweight'], difficulty: 'advanced', description: 'Explosive alternating lunges', formCues: 'Front knee tracks over toes • Back knee nearly touches floor • Switch legs in the air • Land soft, absorb impact', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-star-jumps', name: 'Star Jumps', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jump with arms and legs spread wide', formCues: 'Start in squat • Explode up, spread arms and legs wide • Land in squat position • Absorb landing through legs', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-fast-feet', name: 'Fast Feet', category: 'sit', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Quick small steps in place', formCues: 'Stay on balls of feet • Quick, light steps • Low athletic stance • Arms ready at sides', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-skier-jumps', name: 'Skier Jumps', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jump side to side, feet together', formCues: 'Feet stay together • Jump laterally • Land soft with knees bent • Use arms for balance', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-plank-jacks', name: 'Plank Jacks', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jumping jacks in plank position', formCues: 'Maintain plank position • Hips dont pike or sag • Jump feet wide then together • Core stays braced', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-sprawls', name: 'Sprawls', category: 'sit', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Burpee without the push-up', formCues: 'Hips touch floor at bottom • Explode back up quickly • Jump at top optional • Move fast but controlled', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-kb-swings', name: 'Kettlebell Swings', category: 'sit', equipment: ['kettlebell'], difficulty: 'intermediate', description: 'Hip hinge swing with explosive drive', formCues: 'Hinge at hips, not squat • Snap hips forward powerfully • Arms are just hooks • Bell to chest height, no higher', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-kb-snatches', name: 'Kettlebell Snatches', category: 'sit', equipment: ['kettlebell'], difficulty: 'advanced', description: 'Explosive pull from floor to overhead', formCues: 'Pull bell close to body • Punch through at top • Soft catch overhead • Control the drop', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-kb-clean-press', name: 'KB Clean & Press', category: 'sit', equipment: ['kettlebell'], difficulty: 'advanced', description: 'Clean to rack, press overhead rapidly', formCues: 'Clean to rack position first • Keep wrist straight • Press with packed shoulder • Lower with control', defaultDuration: 30, defaultRest: 15 },
+      { id: 'sit-db-thrusters', name: 'Dumbbell Thrusters', category: 'sit', equipment: ['dumbbells'], difficulty: 'intermediate', description: 'Squat to overhead press', formCues: 'Squat deep with DBs at shoulders • Drive up explosively • Press as you stand • One fluid motion', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-battle-ropes', name: 'Battle Rope Waves', category: 'sit', equipment: ['bands'], difficulty: 'intermediate', description: 'Alternating arm waves with ropes', formCues: 'Athletic stance, knees bent • Generate power from hips • Alternate arms rapidly • Keep waves going to end of rope', defaultDuration: 20, defaultRest: 10 },
+      { id: 'sit-box-step-ups-fast', name: 'Fast Box Step-Ups', category: 'sit', equipment: ['box'], difficulty: 'intermediate', description: 'Rapid alternating step-ups', formCues: 'Full foot on box • Drive through heel • Stand tall at top • Quick but controlled steps', defaultDuration: 20, defaultRest: 10 },
+
+      // ============================================
+      // UPPER BODY STRENGTH - 25+ exercises
+      // ============================================
+      // Push exercises
+      { id: 'upper-bench-press', name: 'Bench Press', category: 'upper', equipment: ['barbell', 'bench'], difficulty: 'intermediate', movementPattern: 'push', description: 'Press barbell from chest', formCues: 'Feet flat, back arched slightly • Bar touches mid-chest • Elbows at 45° angle • Drive through feet', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'upper-overhead-press', name: 'Overhead Press', category: 'upper', equipment: ['barbell', 'dumbbells'], difficulty: 'intermediate', movementPattern: 'push', description: 'Press from shoulders to overhead', formCues: 'Brace core tight • Bar starts at collarbone • Push head through at top • Lock out fully overhead', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'upper-db-bench', name: 'Dumbbell Bench Press', category: 'upper', equipment: ['dumbbells', 'bench'], difficulty: 'beginner', movementPattern: 'push', description: 'Press dumbbells lying on bench', formCues: 'DBs at chest level • Press up and slightly in • Shoulders back and down • Control the descent', defaultSets: 4, defaultReps: '5-6', defaultRest: 120 },
+      { id: 'upper-incline-press', name: 'Incline Press', category: 'upper', equipment: ['dumbbells', 'bench'], difficulty: 'intermediate', movementPattern: 'push', description: 'Press on inclined bench for upper chest', formCues: 'Bench at 30-45° • Lower to upper chest • Dont flare elbows wide • Full lockout at top', defaultSets: 3, defaultReps: '6-8', defaultRest: 120 },
+      { id: 'upper-pushup', name: 'Push-ups', category: 'upper', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'push', description: 'Classic push-up, chest to floor', formCues: 'Hands shoulder-width • Body in straight line • Chest touches floor • Elbows at 45° angle', defaultSets: 3, defaultReps: '8-12', defaultRest: 90 },
+      { id: 'upper-diamond-pushup', name: 'Diamond Push-ups', category: 'upper', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'push', description: 'Hands together, tricep focus', formCues: 'Hands form diamond under chest • Elbows stay close to body • Touch chest to hands • Full arm extension', defaultSets: 3, defaultReps: '6-10', defaultRest: 90 },
+      { id: 'upper-pike-pushup', name: 'Pike Push-ups', category: 'upper', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'push', description: 'Hips high, shoulder focus', formCues: 'Hips high, form inverted V • Head goes toward floor • Elbows bend back • Shoulders work hard', defaultSets: 3, defaultReps: '6-10', defaultRest: 90 },
+      { id: 'upper-decline-pushup', name: 'Decline Push-ups', category: 'upper', equipment: ['bodyweight', 'box'], difficulty: 'intermediate', movementPattern: 'push', description: 'Feet elevated for upper chest', formCues: 'Feet on box, hands on floor • Body stays straight • Chest to floor • Harder angle = harder push-up', defaultSets: 3, defaultReps: '8-12', defaultRest: 90 },
+      { id: 'upper-dips', name: 'Dips', category: 'upper', equipment: ['bodyweight', 'bench'], difficulty: 'intermediate', movementPattern: 'push', description: 'Lower body between hands', formCues: 'Slight forward lean for chest • Elbows to 90° • Dont shrug shoulders • Full lockout at top', defaultSets: 3, defaultReps: '5-8', defaultRest: 120 },
+      { id: 'upper-db-shoulder-press', name: 'DB Shoulder Press', category: 'upper', equipment: ['dumbbells'], difficulty: 'beginner', movementPattern: 'push', description: 'Press dumbbells overhead seated or standing', formCues: 'Start at shoulder height • Press straight up • Dont arch back excessively • Control the negative', defaultSets: 4, defaultReps: '5-6', defaultRest: 120 },
+      { id: 'upper-arnold-press', name: 'Arnold Press', category: 'upper', equipment: ['dumbbells'], difficulty: 'intermediate', movementPattern: 'push', description: 'Rotating shoulder press', formCues: 'Start with palms facing you • Rotate as you press up • Finish with palms forward • Smooth rotation throughout', defaultSets: 3, defaultReps: '6-8', defaultRest: 90 },
+      { id: 'upper-landmine-press', name: 'Landmine Press', category: 'upper', equipment: ['barbell'], difficulty: 'intermediate', movementPattern: 'push', description: 'Angled pressing motion', formCues: 'Stand at end of barbell • Press at angle • Core braced tight • Great for shoulder health', defaultSets: 3, defaultReps: '6-8', defaultRest: 90 },
+      { id: 'upper-floor-press', name: 'Floor Press', category: 'upper', equipment: ['barbell', 'dumbbells'], difficulty: 'intermediate', movementPattern: 'push', description: 'Press from floor, limited ROM', formCues: 'Triceps touch floor each rep • Pause briefly at bottom • Press explosively • No leg drive', defaultSets: 4, defaultReps: '4-6', defaultRest: 120 },
+
+      // Pull exercises
+      { id: 'upper-pullup', name: 'Pull-ups', category: 'upper', equipment: ['pullup_bar'], difficulty: 'intermediate', movementPattern: 'pull', description: 'Pull chin over bar', formCues: 'Start from dead hang • Pull elbows down and back • Chin clears bar • Control descent fully', defaultSets: 4, defaultReps: '3-6', defaultRest: 180 },
+      { id: 'upper-chinup', name: 'Chin-ups', category: 'upper', equipment: ['pullup_bar'], difficulty: 'intermediate', movementPattern: 'pull', description: 'Underhand grip pull-up', formCues: 'Palms face you • Pull chest to bar • Squeeze biceps at top • Full extension at bottom', defaultSets: 4, defaultReps: '3-6', defaultRest: 180 },
+      { id: 'upper-bent-row', name: 'Bent Over Row', category: 'upper', equipment: ['barbell'], difficulty: 'intermediate', movementPattern: 'pull', description: 'Row barbell to chest', formCues: 'Hinge forward 45° • Pull to lower chest/upper belly • Squeeze shoulder blades • Dont use momentum', defaultSets: 4, defaultReps: '5-6', defaultRest: 120 },
+      { id: 'upper-db-row', name: 'Dumbbell Row', category: 'upper', equipment: ['dumbbells'], difficulty: 'beginner', movementPattern: 'pull', description: 'Single arm row', formCues: 'Support on bench • Pull elbow past ribs • Squeeze lat at top • Dont rotate torso', defaultSets: 3, defaultReps: '6-8', defaultRest: 90 },
+      { id: 'upper-inverted-row', name: 'Inverted Row', category: 'upper', equipment: ['pullup_bar', 'trx'], difficulty: 'beginner', movementPattern: 'pull', description: 'Row body up to bar from below', formCues: 'Body stays straight • Pull chest to bar • Squeeze shoulder blades • Harder with feet elevated', defaultSets: 3, defaultReps: '8-12', defaultRest: 90 },
+      { id: 'upper-seal-row', name: 'Seal Row', category: 'upper', equipment: ['dumbbells', 'bench'], difficulty: 'intermediate', movementPattern: 'pull', description: 'Row lying face down on bench', formCues: 'Chest on bench, arms hang • Row to ribs • No body english possible • Pure back work', defaultSets: 3, defaultReps: '6-8', defaultRest: 90 },
+      { id: 'upper-face-pull', name: 'Face Pulls', category: 'upper', equipment: ['bands', 'cable'], difficulty: 'beginner', movementPattern: 'pull', description: 'Pull to face, external rotation', formCues: 'Pull to eye level • Spread hands apart at end • Squeeze rear delts • Great for posture', defaultSets: 3, defaultReps: '12-15', defaultRest: 60 },
+      { id: 'upper-band-pull-apart', name: 'Band Pull Aparts', category: 'upper', equipment: ['bands'], difficulty: 'beginner', movementPattern: 'pull', description: 'Pull band apart at chest height', formCues: 'Arms straight in front • Pull band to chest • Squeeze shoulder blades together • Control return', defaultSets: 3, defaultReps: '15-20', defaultRest: 45 },
+      { id: 'upper-pendlay-row', name: 'Pendlay Row', category: 'upper', equipment: ['barbell'], difficulty: 'advanced', movementPattern: 'pull', description: 'Explosive row from floor each rep', formCues: 'Bar rests on floor each rep • Torso parallel to floor • Explosive pull • Touch floor, repeat', defaultSets: 4, defaultReps: '3-5', defaultRest: 120 },
+      { id: 'upper-kroc-row', name: 'Kroc Row', category: 'upper', equipment: ['dumbbells'], difficulty: 'advanced', movementPattern: 'pull', description: 'Heavy single arm row with body english', formCues: 'Use heavy weight • Some body english OK • High reps • Grip and lat builder', defaultSets: 3, defaultReps: '8-12', defaultRest: 90 },
+      { id: 'upper-trx-row', name: 'TRX Row', category: 'upper', equipment: ['trx'], difficulty: 'beginner', movementPattern: 'pull', description: 'Suspension trainer row', formCues: 'Body straight, lean back • Pull handles to ribs • Steeper angle = harder • Great for beginners', defaultSets: 3, defaultReps: '10-12', defaultRest: 60 },
+
+      // Accessory
+      { id: 'upper-lateral-raise', name: 'Lateral Raises', category: 'upper', equipment: ['dumbbells', 'bands'], difficulty: 'beginner', movementPattern: 'push', description: 'Raise arms to sides', formCues: 'Slight bend in elbows • Raise to shoulder height • Lead with elbows • Control the descent', defaultSets: 3, defaultReps: '10-12', defaultRest: 60 },
+      { id: 'upper-front-raise', name: 'Front Raises', category: 'upper', equipment: ['dumbbells'], difficulty: 'beginner', movementPattern: 'push', description: 'Raise arms to front', formCues: 'Arms straight or slight bend • Raise to eye level • Dont swing • Alternate or together', defaultSets: 3, defaultReps: '10-12', defaultRest: 60 },
+      { id: 'upper-reverse-fly', name: 'Reverse Fly', category: 'upper', equipment: ['dumbbells', 'bands'], difficulty: 'beginner', movementPattern: 'pull', description: 'Bent over fly for rear delts', formCues: 'Bend forward at hips • Arms out to sides • Squeeze rear delts • Light weight, high reps', defaultSets: 3, defaultReps: '12-15', defaultRest: 60 },
+      { id: 'upper-bicep-curl', name: 'Bicep Curls', category: 'upper', equipment: ['dumbbells', 'barbell'], difficulty: 'beginner', movementPattern: 'pull', description: 'Curl weight to shoulders', formCues: 'Elbows stay at sides • Full range of motion • Squeeze at top • Dont swing body', defaultSets: 3, defaultReps: '8-10', defaultRest: 60 },
+      { id: 'upper-hammer-curl', name: 'Hammer Curls', category: 'upper', equipment: ['dumbbells'], difficulty: 'beginner', movementPattern: 'pull', description: 'Neutral grip curls', formCues: 'Palms face each other • Elbows pinned to sides • Works brachialis • Full range', defaultSets: 3, defaultReps: '8-10', defaultRest: 60 },
+      { id: 'upper-tricep-extension', name: 'Tricep Extensions', category: 'upper', equipment: ['dumbbells', 'cable'], difficulty: 'beginner', movementPattern: 'push', description: 'Extend arms overhead', formCues: 'Elbows point up • Extend fully overhead • Dont flare elbows • Control the weight', defaultSets: 3, defaultReps: '10-12', defaultRest: 60 },
+      { id: 'upper-skull-crushers', name: 'Skull Crushers', category: 'upper', equipment: ['barbell', 'dumbbells'], difficulty: 'intermediate', movementPattern: 'push', description: 'Lying tricep extension', formCues: 'Lower to forehead or behind head • Elbows stay fixed • Extend fully • Upper arms stationary', defaultSets: 3, defaultReps: '8-10', defaultRest: 90 },
+
+      // ============================================
+      // LOWER BODY STRENGTH - 25+ exercises
+      // ============================================
+      // Squat patterns
+      { id: 'lower-back-squat', name: 'Back Squat', category: 'lower', equipment: ['barbell'], difficulty: 'intermediate', movementPattern: 'squat', description: 'Barbell on upper back, squat deep', formCues: 'Bar on upper traps • Brace core, big breath • Knees track over toes • Depth to parallel or below', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'lower-front-squat', name: 'Front Squat', category: 'lower', equipment: ['barbell'], difficulty: 'advanced', movementPattern: 'squat', description: 'Barbell in front rack position', formCues: 'Elbows high, bar on shoulders • Stay upright • Knees push out • More quad dominant', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'lower-goblet-squat', name: 'Goblet Squat', category: 'lower', equipment: ['kettlebell', 'dumbbells'], difficulty: 'beginner', movementPattern: 'squat', description: 'Hold weight at chest, squat deep', formCues: 'Hold weight at chest • Elbows inside knees • Sit down, not back • Great for learning squat', defaultSets: 4, defaultReps: '6-8', defaultRest: 120 },
+      { id: 'lower-bulgarian-split', name: 'Bulgarian Split Squat', category: 'lower', equipment: ['dumbbells', 'bodyweight'], difficulty: 'intermediate', movementPattern: 'squat', description: 'Rear foot elevated single leg squat', formCues: 'Back foot on bench • Front shin vertical • Lower until back knee near floor • Drive through front heel', defaultSets: 3, defaultReps: '5-6', defaultRest: 90 },
+      { id: 'lower-split-squat', name: 'Split Squat', category: 'lower', equipment: ['dumbbells', 'bodyweight'], difficulty: 'beginner', movementPattern: 'squat', description: 'Stationary lunge position squat', formCues: 'Staggered stance • Lower straight down • Both knees at 90° • Keep torso upright', defaultSets: 3, defaultReps: '8-10', defaultRest: 90 },
+      { id: 'lower-lunges', name: 'Walking Lunges', category: 'lower', equipment: ['dumbbells', 'bodyweight'], difficulty: 'beginner', movementPattern: 'squat', description: 'Alternating forward lunges', formCues: 'Take long steps • Front knee tracks over toes • Push off front foot • Keep torso upright', defaultSets: 3, defaultReps: '8-10', defaultRest: 90 },
+      { id: 'lower-reverse-lunge', name: 'Reverse Lunges', category: 'lower', equipment: ['dumbbells', 'bodyweight'], difficulty: 'beginner', movementPattern: 'squat', description: 'Step back into lunge', formCues: 'Step back, not forward • Front knee stays stable • Drive through front heel • Easier on knees', defaultSets: 3, defaultReps: '8-10', defaultRest: 90 },
+      { id: 'lower-lateral-lunge', name: 'Lateral Lunges', category: 'lower', equipment: ['dumbbells', 'bodyweight'], difficulty: 'intermediate', movementPattern: 'squat', description: 'Side step into lunge', formCues: 'Step wide to side • Sit back into hip • Keep other leg straight • Push back to start', defaultSets: 3, defaultReps: '6-8', defaultRest: 90 },
+      { id: 'lower-pistol-squat', name: 'Pistol Squat', category: 'lower', equipment: ['bodyweight'], difficulty: 'advanced', movementPattern: 'squat', description: 'Single leg squat, leg extended', formCues: 'Extend one leg forward • Squat on standing leg • Arms forward for balance • Full depth', defaultSets: 3, defaultReps: '3-5', defaultRest: 120 },
+      { id: 'lower-box-squat', name: 'Box Squat', category: 'lower', equipment: ['barbell', 'box'], difficulty: 'intermediate', movementPattern: 'squat', description: 'Squat to box, pause, stand', formCues: 'Sit back to box • Pause, dont bounce • Drive up explosively • Teaches depth consistency', defaultSets: 4, defaultReps: '4-6', defaultRest: 180 },
+      { id: 'lower-pause-squat', name: 'Pause Squat', category: 'lower', equipment: ['barbell'], difficulty: 'advanced', movementPattern: 'squat', description: 'Squat with 2-3 sec pause at bottom', formCues: 'Pause 2-3 sec at bottom • Stay tight in pause • Dont relax at bottom • Builds strength out of hole', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'lower-sissy-squat', name: 'Sissy Squat', category: 'lower', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'squat', description: 'Lean back, knees forward, quad focus', formCues: 'Hold something for balance • Lean back, knees forward • Heels come up • Pure quad isolation', defaultSets: 3, defaultReps: '8-12', defaultRest: 90 },
+
+      // Hinge patterns
+      { id: 'lower-deadlift', name: 'Deadlift', category: 'lower', equipment: ['barbell'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Hip hinge to lift bar from floor', formCues: 'Bar over mid-foot • Chest up, back flat • Push floor away • Hips and shoulders rise together', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'lower-sumo-deadlift', name: 'Sumo Deadlift', category: 'lower', equipment: ['barbell'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Wide stance deadlift', formCues: 'Wide stance, toes out • Grip inside knees • Push knees out • Stay upright', defaultSets: 4, defaultReps: '3-5', defaultRest: 180 },
+      { id: 'lower-rdl', name: 'Romanian Deadlift', category: 'lower', equipment: ['barbell', 'dumbbells'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Hip hinge with hamstring stretch', formCues: 'Slight knee bend, keep fixed • Push hips back • Feel hamstring stretch • Bar stays close to legs', defaultSets: 3, defaultReps: '6-8', defaultRest: 120 },
+      { id: 'lower-single-leg-rdl', name: 'Single Leg RDL', category: 'lower', equipment: ['dumbbells', 'kettlebell', 'bodyweight'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Single leg hip hinge', formCues: 'Hinge on one leg • Back leg extends behind • Hips stay square • Touch floor if flexible', defaultSets: 3, defaultReps: '6-8', defaultRest: 90 },
+      { id: 'lower-hip-thrust', name: 'Hip Thrust', category: 'lower', equipment: ['barbell', 'bench', 'bodyweight'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Drive hips up from bench', formCues: 'Upper back on bench • Feet flat, knees at 90° • Squeeze glutes at top • Chin tucked, dont arch neck', defaultSets: 4, defaultReps: '6-8', defaultRest: 120 },
+      { id: 'lower-glute-bridge', name: 'Glute Bridge', category: 'lower', equipment: ['bodyweight', 'barbell'], difficulty: 'beginner', movementPattern: 'hinge', description: 'Drive hips up from floor', formCues: 'Feet flat, knees bent • Drive through heels • Squeeze glutes hard at top • Dont hyperextend low back', defaultSets: 3, defaultReps: '10-12', defaultRest: 60 },
+      { id: 'lower-single-leg-bridge', name: 'Single Leg Bridge', category: 'lower', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Single leg glute bridge', formCues: 'One leg extended or bent • Drive through planted foot • Keep hips level • Squeeze glute at top', defaultSets: 3, defaultReps: '8-10', defaultRest: 60 },
+      { id: 'lower-kb-swing', name: 'Kettlebell Swing', category: 'lower', equipment: ['kettlebell'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Hip hinge swing pattern', formCues: 'Its a hinge, not a squat • Snap hips forward • Arms are just hooks • Power from glutes', defaultSets: 4, defaultReps: '10-15', defaultRest: 90 },
+      { id: 'lower-good-morning', name: 'Good Mornings', category: 'lower', equipment: ['barbell'], difficulty: 'intermediate', movementPattern: 'hinge', description: 'Bow forward with bar on back', formCues: 'Bar on upper back • Push hips back • Keep back flat • Feel hamstring stretch', defaultSets: 3, defaultReps: '8-10', defaultRest: 90 },
+      { id: 'lower-pull-through', name: 'Cable Pull Through', category: 'lower', equipment: ['cable', 'bands'], difficulty: 'beginner', movementPattern: 'hinge', description: 'Hip hinge with cable/band', formCues: 'Cable between legs • Hinge at hips • Squeeze glutes to stand • Great hip hinge practice', defaultSets: 3, defaultReps: '12-15', defaultRest: 60 },
+
+      // Accessory
+      { id: 'lower-leg-curl', name: 'Nordic Curl', category: 'lower', equipment: ['bodyweight'], difficulty: 'advanced', movementPattern: 'hinge', description: 'Eccentric hamstring curl', formCues: 'Anchor feet securely • Lower slowly with control • Catch yourself at bottom • Use hands to push back up', defaultSets: 3, defaultReps: '3-5', defaultRest: 120 },
+      { id: 'lower-step-up', name: 'Step-ups', category: 'lower', equipment: ['box', 'dumbbells'], difficulty: 'beginner', movementPattern: 'squat', description: 'Step up onto box', formCues: 'Full foot on box • Drive through heel • Dont push off back leg • Stand fully at top', defaultSets: 3, defaultReps: '8-10', defaultRest: 90 },
+      { id: 'lower-calf-raise', name: 'Calf Raises', category: 'lower', equipment: ['bodyweight', 'dumbbells'], difficulty: 'beginner', movementPattern: 'squat', description: 'Rise up on toes', formCues: 'Full range of motion • Pause at top • Control the descent • Straight or bent knee', defaultSets: 3, defaultReps: '12-15', defaultRest: 45 },
+      { id: 'lower-clamshells', name: 'Clamshells', category: 'lower', equipment: ['bands', 'bodyweight'], difficulty: 'beginner', movementPattern: 'hinge', description: 'Side-lying hip abduction', formCues: 'Lie on side, knees bent • Lift top knee, feet together • Squeeze glute med • Dont roll hips back', defaultSets: 3, defaultReps: '12-15', defaultRest: 45 },
+      { id: 'lower-monster-walk', name: 'Monster Walks', category: 'lower', equipment: ['bands'], difficulty: 'beginner', movementPattern: 'squat', description: 'Lateral walk with band', formCues: 'Band above or below knees • Stay in half squat • Take small lateral steps • Keep tension on band', defaultSets: 3, defaultReps: '10-12', defaultRest: 45 },
+
+      // ============================================
+      // PLYOMETRICS - 20+ exercises
+      // ============================================
+      { id: 'plyo-box-jump', name: 'Box Jumps', category: 'plyo', equipment: ['box'], difficulty: 'intermediate', description: 'Jump onto box, step down', formCues: 'Swing arms for power • Land softly on box • Stand fully at top • Step down, dont jump down', defaultSets: 3, defaultReps: 5, defaultRest: 60 },
+      { id: 'plyo-broad-jump', name: 'Broad Jumps', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jump forward for distance', formCues: 'Swing arms back then forward • Explode at 45° angle • Land soft with bent knees • Stick the landing', defaultSets: 3, defaultReps: 5, defaultRest: 60 },
+      { id: 'plyo-lateral-bound', name: 'Lateral Bounds', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jump side to side, stick landing', formCues: 'Push off outside foot • Land on opposite leg • Stick landing briefly • Control before next bound', defaultSets: 3, defaultReps: '6-8', defaultRest: 60 },
+      { id: 'plyo-squat-jump', name: 'Squat Jumps', category: 'plyo', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Squat down, explode up', formCues: 'Squat to parallel • Explode up fully • Land soft, absorb impact • Reset before next rep', defaultSets: 3, defaultReps: 8, defaultRest: 45 },
+      { id: 'plyo-split-jump', name: 'Split Squat Jumps', category: 'plyo', equipment: ['bodyweight'], difficulty: 'advanced', description: 'Lunge jump, switch legs', formCues: 'Start in lunge • Jump and switch legs mid-air • Land soft in opposite lunge • Keep torso upright', defaultSets: 3, defaultReps: '6-8', defaultRest: 60 },
+      { id: 'plyo-pogo-hops', name: 'Pogo Hops', category: 'plyo', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Quick small jumps', formCues: 'Ankles do the work • Minimal knee bend • Quick ground contact • Stay light on feet', defaultSets: 3, defaultReps: 15, defaultRest: 45 },
+      { id: 'plyo-depth-jump', name: 'Depth Jumps', category: 'plyo', equipment: ['box'], difficulty: 'advanced', description: 'Step off, immediately jump up', formCues: 'Step off box (dont jump) • React quickly on landing • Explode up immediately • Minimize ground time', defaultSets: 3, defaultReps: 4, defaultRest: 90 },
+      { id: 'plyo-single-leg-hop', name: 'Single Leg Hops', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Hop on one leg', formCues: 'Hop forward or in place • Land soft on same leg • Use arms for balance • Build stability first', defaultSets: 3, defaultReps: '5-6', defaultRest: 60 },
+      { id: 'plyo-bounding', name: 'Bounding', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Exaggerated running strides', formCues: 'Long, exaggerated strides • Drive knees high • Swing arms big • Cover distance each bound', defaultSets: 3, defaultReps: '6-8', defaultRest: 60 },
+      { id: 'plyo-ankle-hops', name: 'Ankle Hops', category: 'plyo', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Small quick hops using ankles', formCues: 'Legs mostly straight • Bounce off ankles only • Quick ground contact • Stay tall', defaultSets: 3, defaultReps: 20, defaultRest: 45 },
+      { id: 'plyo-hurdle-jumps', name: 'Hurdle Jumps', category: 'plyo', equipment: ['box'], difficulty: 'advanced', description: 'Continuous jumps over obstacles', formCues: 'Clear obstacle each jump • Land and immediately jump • Knees come up together • Maintain rhythm', defaultSets: 3, defaultReps: 5, defaultRest: 90 },
+      { id: 'plyo-lateral-box-jump', name: 'Lateral Box Jumps', category: 'plyo', equipment: ['box'], difficulty: 'intermediate', description: 'Jump sideways onto box', formCues: 'Stand beside box • Jump laterally onto box • Land with both feet • Step down carefully', defaultSets: 3, defaultReps: 4, defaultRest: 60 },
+      { id: 'plyo-180-jumps', name: '180 Degree Jumps', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jump and rotate 180 degrees', formCues: 'Use arms to initiate rotation • Rotate mid-air • Land facing opposite direction • Soft landing', defaultSets: 3, defaultReps: 6, defaultRest: 60 },
+      { id: 'plyo-tuck-jump', name: 'Tuck Jumps', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Jump high, bring knees up', formCues: 'Jump as high as possible • Pull knees to chest • Land with soft knees • Reset between reps', defaultSets: 3, defaultReps: 6, defaultRest: 60 },
+      { id: 'plyo-skater-jump', name: 'Skater Jumps', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Lateral leap, land single leg', formCues: 'Leap to one side • Land on outside leg • Touch inside hand to floor • Push off and repeat other side', defaultSets: 3, defaultReps: '8-10', defaultRest: 60 },
+      { id: 'plyo-power-skip', name: 'Power Skips', category: 'plyo', equipment: ['bodyweight'], difficulty: 'beginner', description: 'Exaggerated skipping for height', formCues: 'Drive knee high each skip • Push off forcefully • Get maximum height • Swing arms for power', defaultSets: 3, defaultReps: '8-10', defaultRest: 45 },
+      { id: 'plyo-clap-pushup', name: 'Clap Push-ups', category: 'plyo', equipment: ['bodyweight'], difficulty: 'advanced', description: 'Explosive push-up with clap', formCues: 'Explode off floor • Clap hands mid-air • Land with soft elbows • Absorb into next rep', defaultSets: 3, defaultReps: '4-6', defaultRest: 90 },
+      { id: 'plyo-plyo-pushup', name: 'Plyo Push-ups', category: 'plyo', equipment: ['bodyweight'], difficulty: 'intermediate', description: 'Push-up with hands leaving ground', formCues: 'Lower controlled • Explode up, hands leave floor • Land soft, elbows bent • Transition into next rep', defaultSets: 3, defaultReps: '5-8', defaultRest: 60 },
+      { id: 'plyo-med-ball-slam', name: 'Med Ball Slams', category: 'plyo', equipment: ['kettlebell'], difficulty: 'intermediate', description: 'Slam ball into ground', formCues: 'Raise ball overhead • Slam down with full force • Squat to pick up • Use core, not just arms', defaultSets: 3, defaultReps: 8, defaultRest: 60 },
+      { id: 'plyo-med-ball-throw', name: 'Med Ball Chest Pass', category: 'plyo', equipment: ['kettlebell'], difficulty: 'beginner', description: 'Explosive chest pass against wall', formCues: 'Ball at chest • Push explosively • Catch on rebound • Stay athletic throughout', defaultSets: 3, defaultReps: 10, defaultRest: 45 },
+
+      // ============================================
+      // MOBILITY & CORE - 25+ exercises
+      // ============================================
+      // Core stability
+      { id: 'mob-plank', name: 'Plank', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'core', description: 'Hold straight body on forearms', formCues: 'Elbows under shoulders • Body in straight line • Squeeze glutes and core • Dont let hips sag or pike', defaultSets: 3, defaultDuration: 30, defaultRest: 30 },
+      { id: 'mob-side-plank', name: 'Side Plank', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'core', description: 'Hold sideways on forearm', formCues: 'Elbow under shoulder • Stack hips vertically • Dont let hips drop • Top arm up or on hip', defaultSets: 2, defaultDuration: 20, defaultRest: 20 },
+      { id: 'mob-dead-bug', name: 'Dead Bug', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'core', description: 'Opposite arm/leg extension on back', formCues: 'Lower back pressed to floor • Move opposite arm and leg • Exhale as you extend • Return with control', defaultSets: 3, defaultReps: 8, defaultRest: 30 },
+      { id: 'mob-bird-dog', name: 'Bird Dog', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'core', description: 'Extend opposite arm and leg on all fours', formCues: 'Start on hands and knees • Extend opposite arm/leg • Keep hips level • Dont rotate torso', defaultSets: 3, defaultReps: 8, defaultRest: 30 },
+      { id: 'mob-pallof-press', name: 'Pallof Press', category: 'mobility', equipment: ['bands', 'cable'], difficulty: 'intermediate', movementPattern: 'core', description: 'Press band away, resist rotation', formCues: 'Band at chest height • Press away from body • Resist the pull • Keep hips and shoulders square', defaultSets: 3, defaultReps: 10, defaultRest: 30 },
+      { id: 'mob-hollow-body', name: 'Hollow Body Hold', category: 'mobility', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'core', description: 'Arms overhead, legs extended, lower back pressed down', formCues: 'Lower back glued to floor • Arms by ears • Legs extended, toes pointed • Create banana shape', defaultSets: 3, defaultDuration: 20, defaultRest: 30 },
+      { id: 'mob-ab-wheel', name: 'Ab Wheel Rollout', category: 'mobility', equipment: ['bodyweight'], difficulty: 'advanced', movementPattern: 'core', description: 'Roll out from knees, maintain plank', formCues: 'Start on knees • Roll out with control • Dont arch back • Use core to pull back', defaultSets: 3, defaultReps: '6-8', defaultRest: 60 },
+      { id: 'mob-hanging-leg-raise', name: 'Hanging Leg Raise', category: 'mobility', equipment: ['pullup_bar'], difficulty: 'advanced', movementPattern: 'core', description: 'Raise legs while hanging', formCues: 'Hang from bar, shoulders engaged • Raise legs with control • Dont swing • Lower with control', defaultSets: 3, defaultReps: '6-10', defaultRest: 60 },
+      { id: 'mob-v-up', name: 'V-Ups', category: 'mobility', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'core', description: 'Simultaneously raise legs and torso', formCues: 'Start flat on back • Raise legs and torso together • Touch toes at top • Lower with control', defaultSets: 3, defaultReps: '8-10', defaultRest: 45 },
+      { id: 'mob-russian-twist', name: 'Russian Twists', category: 'mobility', equipment: ['bodyweight', 'kettlebell'], difficulty: 'beginner', movementPattern: 'core', description: 'Rotate side to side seated', formCues: 'Lean back slightly • Feet up or down • Rotate from core • Touch floor each side', defaultSets: 3, defaultReps: '10-12', defaultRest: 30 },
+      { id: 'mob-plank-shoulder-tap', name: 'Plank Shoulder Taps', category: 'mobility', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'core', description: 'Tap opposite shoulder in plank', formCues: 'Plank on hands • Tap shoulder with opposite hand • Minimize hip rotation • Stay stable', defaultSets: 3, defaultReps: '8-10', defaultRest: 30 },
+      { id: 'mob-copenhagen-plank', name: 'Copenhagen Plank', category: 'mobility', equipment: ['bench', 'bodyweight'], difficulty: 'advanced', movementPattern: 'core', description: 'Side plank with top leg on bench', formCues: 'Side plank, top leg on bench • Bottom leg hovers • Squeeze adductors • Very challenging', defaultSets: 2, defaultDuration: 15, defaultRest: 30 },
+
+      // Hip mobility
+      { id: 'mob-90-90-stretch', name: '90/90 Hip Stretch', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Both legs at 90 degrees, lean forward', formCues: 'Both legs bent at 90° • Front shin parallel to chest • Lean forward for stretch • Keep tall spine', defaultSets: 2, defaultDuration: 45, defaultRest: 15 },
+      { id: 'mob-hip-circles', name: 'Hip Circles', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Large circles with knee', formCues: 'On all fours or standing • Make large circles with knee • Both directions • Open up hip joint', defaultSets: 2, defaultReps: 10, defaultRest: 15 },
+      { id: 'mob-world-greatest', name: "World's Greatest Stretch", category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Lunge, rotate, reach', formCues: 'Deep lunge position • Elbow to instep • Rotate and reach to sky • Hits everything', defaultSets: 2, defaultReps: 5, defaultRest: 15 },
+      { id: 'mob-pigeon-stretch', name: 'Pigeon Stretch', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Hip flexor and glute stretch', formCues: 'Front leg bent, back leg extended • Square hips forward • Fold forward for deeper stretch • Breathe into it', defaultSets: 2, defaultDuration: 45, defaultRest: 15 },
+      { id: 'mob-frog-stretch', name: 'Frog Stretch', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Wide knees, hips back', formCues: 'Knees wide on floor • Sit hips back • Feel inner thigh stretch • Go as deep as comfortable', defaultSets: 2, defaultDuration: 45, defaultRest: 15 },
+      { id: 'mob-couch-stretch', name: 'Couch Stretch', category: 'mobility', equipment: ['bodyweight', 'bench'], difficulty: 'intermediate', movementPattern: 'mobility', description: 'Hip flexor stretch, foot against wall', formCues: 'Back foot up on wall/couch • Front foot forward in lunge • Squeeze glute • Intense hip flexor stretch', defaultSets: 2, defaultDuration: 45, defaultRest: 15 },
+
+      // Spine mobility
+      { id: 'mob-cat-cow', name: 'Cat-Cow', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Spinal flexion and extension', formCues: 'On all fours • Arch back (cow), round back (cat) • Move through full range • Coordinate with breath', defaultSets: 2, defaultReps: 10, defaultRest: 15 },
+      { id: 'mob-thoracic-rotation', name: 'Thoracic Rotation', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Side-lying, rotate to open chest', formCues: 'Side-lying, knees bent • Rotate upper body, arm follows • Open chest to ceiling • Keep knees stacked', defaultSets: 2, defaultDuration: 30, defaultRest: 15 },
+      { id: 'mob-thread-needle', name: 'Thread the Needle', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Reach under body, rotate spine', formCues: 'On all fours • Reach one arm under body • Rotate and reach to sky • Great for mid-back', defaultSets: 2, defaultReps: 8, defaultRest: 15 },
+      { id: 'mob-scorpion-stretch', name: 'Scorpion Stretch', category: 'mobility', equipment: ['bodyweight'], difficulty: 'intermediate', movementPattern: 'mobility', description: 'Lying twist, reach foot to opposite hand', formCues: 'Lie face down, arms out • Lift one leg, rotate to touch opposite hand • Control the movement • Spinal twist', defaultSets: 2, defaultReps: 5, defaultRest: 15 },
+      { id: 'mob-child-pose', name: "Child's Pose", category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Sit back on heels, arms extended', formCues: 'Knees wide or together • Sit hips to heels • Arms extended forward • Breathe and relax', defaultSets: 2, defaultDuration: 30, defaultRest: 15 },
+      { id: 'mob-prone-press-up', name: 'Prone Press-Ups', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Press up from lying, extend spine', formCues: 'Lie face down • Press up with arms, hips stay down • Extend spine • McKenzie exercise', defaultSets: 2, defaultReps: 8, defaultRest: 15 },
+
+      // Shoulder mobility
+      { id: 'mob-shoulder-circles', name: 'Arm Circles', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Large circles with arms', formCues: 'Arms out to sides • Make large circles • Forward and backward • Gradually increase size', defaultSets: 2, defaultReps: 10, defaultRest: 15 },
+      { id: 'mob-wall-slides', name: 'Wall Slides', category: 'mobility', equipment: ['bodyweight'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Slide arms up wall keeping contact', formCues: 'Back against wall • Arms in W position • Slide up to Y • Keep wrists and elbows touching wall', defaultSets: 2, defaultReps: 10, defaultRest: 15 },
+      { id: 'mob-pass-through', name: 'Shoulder Pass-Throughs', category: 'mobility', equipment: ['bands'], difficulty: 'beginner', movementPattern: 'mobility', description: 'Pass band overhead and behind', formCues: 'Hold band wide • Pass overhead to back • Return to front • Wider grip = easier', defaultSets: 2, defaultReps: 10, defaultRest: 15 },
+    ];
+
+    // ============================================
+    // UTILITY FUNCTIONS
+    // ============================================
+
+    function filterByEquipment(exerciseList, availableEquipment) {
+      return exerciseList.filter(e => e.equipment.some(eq => availableEquipment.includes(eq)));
+    }
+
+    function filterByDifficulty(exerciseList, maxDifficulty) {
+      const order = ['beginner', 'intermediate', 'advanced'];
+      const maxIndex = order.indexOf(maxDifficulty);
+      return exerciseList.filter(e => order.indexOf(e.difficulty) <= maxIndex);
+    }
+
+    function formatReps(reps, duration) {
+      if (duration) return `${duration}s`;
+      if (reps) return `${reps} reps`;
+      return '';
+    }
+
+    function formatRest(seconds) {
+      if (seconds >= 60) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+      }
+      return `${seconds}s`;
+    }
+
+    const intensityModifiers = {
+      low: { restMultiplier: 1.5, volumeMultiplier: 0.7 },
+      medium: { restMultiplier: 1.0, volumeMultiplier: 1.0 },
+      high: { restMultiplier: 0.8, volumeMultiplier: 1.2 },
+    };
+
+    // ============================================
+    // WORKOUT GENERATOR
+    // ============================================
+
+    function generateWorkout({ availableEquipment, durationMinutes, intensity, selectedTypes }) {
+      const modifier = intensityModifiers[intensity];
+
+      // Calculate time per selected type
+      const warmupCooldown = 4; // 2 min warm-up, 2 min cool-down mobility
+      const workingTime = durationMinutes - warmupCooldown;
+      const timePerType = Math.floor(workingTime / selectedTypes.length);
+
+      const blocks = [];
+
+      // Always start with mobility warm-up
+      blocks.push(buildBlock('mobility', 2, null, availableEquipment, modifier, 'warmup'));
+
+      // Build blocks for each selected type
+      selectedTypes.forEach((type, index) => {
+        let intervalFormat = null;
+        if (type === 'sit') {
+          intervalFormat = { workDuration: 20, restDuration: 10, rounds: Math.min(8, Math.floor(timePerType * 60 / 30)) };
+        }
+        blocks.push(buildBlock(type, timePerType, intervalFormat, availableEquipment, modifier, index));
+      });
+
+      // Always end with mobility cool-down
+      blocks.push(buildBlock('mobility', 2, null, availableEquipment, modifier, 'cooldown'));
+
+      return {
+        id: `workout-${Date.now()}`,
+        name: getWorkoutName(selectedTypes),
+        blocks,
+        totalDuration: durationMinutes,
+        intensity,
+        createdAt: new Date(),
+      };
+    }
+
+    function getWorkoutName(types) {
+      if (types.length === 1) return WORKOUT_TYPES[types[0]].label;
+      if (types.length === 2) return `${WORKOUT_TYPES[types[0]].label} + ${WORKOUT_TYPES[types[1]].label}`;
+      return 'Custom Workout';
+    }
+
+    function buildBlock(category, durationMinutes, intervalFormat, availableEquipment, modifier, index) {
+      // Get eligible exercises
+      let eligible = exercises.filter(e => e.category === category);
+      eligible = filterByEquipment(eligible, availableEquipment);
+      eligible = filterByDifficulty(eligible, 'intermediate');
+
+      if (eligible.length === 0) {
+        eligible = exercises.filter(e => e.category === category && e.equipment.includes('bodyweight'));
+      }
+      if (eligible.length === 0) {
+        eligible = exercises.filter(e => e.category === category);
+      }
+
+      // Shuffle and select
+      const shuffled = [...eligible].sort(() => Math.random() - 0.5);
+      let count;
+      switch (category) {
+        case 'sit': count = Math.min(6, shuffled.length); break;
+        case 'upper': count = Math.min(Math.ceil(durationMinutes / 3), shuffled.length, 6); break;
+        case 'lower': count = Math.min(Math.ceil(durationMinutes / 3), shuffled.length, 6); break;
+        case 'plyo': count = Math.min(4, shuffled.length); break;
+        case 'mobility': count = Math.min(Math.ceil(durationMinutes / 1), shuffled.length, 6); break;
+        default: count = 4;
+      }
+
+      // For upper/lower, balance push/pull or squat/hinge
+      let selected;
+      if (category === 'upper') {
+        selected = selectBalanced(shuffled, count, ['push', 'pull']);
+      } else if (category === 'lower') {
+        selected = selectBalanced(shuffled, count, ['squat', 'hinge']);
+      } else {
+        selected = shuffled.slice(0, count);
+      }
+
+      // Build exercise instances
+      const exerciseInstances = selected.map(exercise => {
+        if (intervalFormat) {
+          return { exercise, sets: 1, duration: intervalFormat.workDuration, rest: intervalFormat.restDuration };
+        }
+        const baseSets = exercise.defaultSets || 3;
+        const baseRest = exercise.defaultRest || 60;
+        return {
+          exercise,
+          sets: Math.max(1, Math.round(baseSets * modifier.volumeMultiplier)),
+          reps: exercise.defaultReps,
+          duration: exercise.defaultDuration,
+          rest: Math.round(baseRest * modifier.restMultiplier),
+        };
+      });
+
+      // Calculate block duration
+      let totalDuration;
+      if (intervalFormat) {
+        totalDuration = (intervalFormat.workDuration + intervalFormat.restDuration) * intervalFormat.rounds;
+      } else {
+        totalDuration = exerciseInstances.reduce((sum, inst) => {
+          const workTime = inst.duration || 30;
+          return sum + (workTime + inst.rest) * inst.sets;
+        }, 0);
+      }
+
+      const blockName = index === 'warmup' ? 'Warm-Up' : index === 'cooldown' ? 'Cool-Down' : WORKOUT_TYPES[category]?.label || 'Mobility & Core';
+
+      return {
+        id: `block-${index}-${category}`,
+        name: blockName,
+        category,
+        exercises: exerciseInstances,
+        totalDuration,
+        intervalFormat,
+      };
+    }
+
+    function selectBalanced(exercises, count, patterns) {
+      const selected = [];
+      // First pass: one of each pattern
+      for (const pattern of patterns) {
+        if (selected.length >= count) break;
+        const match = exercises.find(e => e.movementPattern === pattern && !selected.includes(e));
+        if (match) selected.push(match);
+      }
+      // Second pass: alternate patterns
+      let patternIndex = 0;
+      while (selected.length < count) {
+        const pattern = patterns[patternIndex % patterns.length];
+        const match = exercises.find(e => e.movementPattern === pattern && !selected.includes(e));
+        if (match) {
+          selected.push(match);
+        } else {
+          // If no more of this pattern, take any
+          const any = exercises.find(e => !selected.includes(e));
+          if (any) selected.push(any);
+          else break;
+        }
+        patternIndex++;
+      }
+      return selected;
+    }
+
+    // ============================================
+    // AUDIO FUNCTIONS
+    // ============================================
+
+    function playBeep(frequency = 800, duration = 150) {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        oscillator.frequency.value = frequency;
+        oscillator.type = 'sine';
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration / 1000);
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + duration / 1000);
+      } catch (e) {}
+    }
+
+    const audioSignals = {
+      countdown: () => playBeep(600, 100),
+      workStart: () => playBeep(1000, 200),
+      restStart: () => playBeep(500, 200),
+      complete: () => {
+        playBeep(800, 150);
+        setTimeout(() => playBeep(1000, 150), 200);
+        setTimeout(() => playBeep(1200, 300), 400);
+      },
+    };
+
+    // ============================================
+    // TIMER HOOK
+    // ============================================
+
+    function useTimer({ workDuration, restDuration, rounds, onComplete }) {
+      const [state, setState] = useState({
+        isRunning: false,
+        isPaused: false,
+        phase: 'idle',
+        timeRemaining: workDuration,
+        currentRound: 1,
+        totalRounds: rounds,
+      });
+
+      const intervalRef = useRef(null);
+
+      useEffect(() => {
+        return () => {
+          if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+      }, []);
+
+      useEffect(() => {
+        if (!state.isRunning || state.isPaused) {
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
+          return;
+        }
+
+        intervalRef.current = setInterval(() => {
+          setState(prev => {
+            if (prev.timeRemaining <= 3 && prev.timeRemaining > 0) {
+              audioSignals.countdown();
+            }
+
+            if (prev.timeRemaining <= 1) {
+              if (prev.phase === 'work') {
+                if (prev.currentRound >= prev.totalRounds) {
+                  audioSignals.complete();
+                  onComplete?.();
+                  return { ...prev, isRunning: false, phase: 'complete', timeRemaining: 0 };
+                }
+                audioSignals.restStart();
+                return { ...prev, phase: 'rest', timeRemaining: restDuration };
+              } else if (prev.phase === 'rest') {
+                audioSignals.workStart();
+                return { ...prev, phase: 'work', timeRemaining: workDuration, currentRound: prev.currentRound + 1 };
+              }
+            }
+
+            return { ...prev, timeRemaining: prev.timeRemaining - 1 };
+          });
+        }, 1000);
+
+        return () => {
+          if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+      }, [state.isRunning, state.isPaused, workDuration, restDuration, onComplete]);
+
+      const start = useCallback(() => {
+        audioSignals.workStart();
+        setState({
+          isRunning: true,
+          isPaused: false,
+          phase: 'work',
+          timeRemaining: workDuration,
+          currentRound: 1,
+          totalRounds: rounds,
+        });
+      }, [workDuration, rounds]);
+
+      const pause = useCallback(() => setState(prev => ({ ...prev, isPaused: true })), []);
+      const resume = useCallback(() => setState(prev => ({ ...prev, isPaused: false })), []);
+      const reset = useCallback(() => setState({
+        isRunning: false,
+        isPaused: false,
+        phase: 'idle',
+        timeRemaining: workDuration,
+        currentRound: 1,
+        totalRounds: rounds,
+      }), [workDuration, rounds]);
+
+      const skip = useCallback(() => {
+        setState(prev => {
+          if (prev.phase === 'work') {
+            if (prev.currentRound >= prev.totalRounds) {
+              onComplete?.();
+              return { ...prev, isRunning: false, phase: 'complete', timeRemaining: 0 };
+            }
+            return { ...prev, phase: 'rest', timeRemaining: restDuration };
+          } else if (prev.phase === 'rest') {
+            return { ...prev, phase: 'work', timeRemaining: workDuration, currentRound: prev.currentRound + 1 };
+          }
+          return prev;
+        });
+      }, [workDuration, restDuration, onComplete]);
+
+      return { state, start, pause, resume, reset, skip };
+    }
+
+    // ============================================
+    // COMPONENTS
+    // ============================================
+
+    function EquipmentSelect({ selected, onChange }) {
+      const toggle = (eq) => {
+        if (selected.includes(eq)) {
+          onChange(selected.filter(e => e !== eq));
+        } else {
+          onChange([...selected, eq]);
+        }
+      };
+
+      return (
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-gray-700">Available Equipment</label>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {ALL_EQUIPMENT.map(eq => (
+              <button
+                key={eq}
+                type="button"
+                onClick={() => toggle(eq)}
+                className={`px-3 py-2 text-sm rounded-lg border-2 transition-colors ${
+                  selected.includes(eq)
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                {EQUIPMENT_LABELS[eq]}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function WorkoutTypeSelect({ selected, onChange }) {
+      const toggle = (type) => {
+        if (selected.includes(type)) {
+          if (selected.length > 1) {
+            onChange(selected.filter(t => t !== type));
+          }
+        } else {
+          onChange([...selected, type]);
+        }
+      };
+
+      const typeColors = {
+        sit: 'border-red-500 bg-red-50 text-red-700',
+        upper: 'border-purple-500 bg-purple-50 text-purple-700',
+        lower: 'border-indigo-500 bg-indigo-50 text-indigo-700',
+        plyo: 'border-orange-500 bg-orange-50 text-orange-700',
+        mobility: 'border-green-500 bg-green-50 text-green-700',
+      };
+
+      return (
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-gray-700">Workout Focus (select one or more)</label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {Object.entries(WORKOUT_TYPES).map(([key, { label, description }]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggle(key)}
+                className={`p-3 text-left rounded-lg border-2 transition-colors ${
+                  selected.includes(key)
+                    ? typeColors[key]
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                <div className="font-medium">{label}</div>
+                <div className="text-xs opacity-75">{description}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function TimeSelect({ selected, onChange }) {
+      return (
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-gray-700">Workout Duration</label>
+          <div className="flex flex-wrap gap-2">
+            {TIME_OPTIONS.map(time => (
+              <button
+                key={time}
+                type="button"
+                onClick={() => onChange(time)}
+                className={`px-4 py-2 text-sm font-medium rounded-lg border-2 transition-colors ${
+                  selected === time
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                {time} min
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function IntensitySelect({ selected, onChange }) {
+      const options = [
+        { value: 'low', label: 'Low', description: 'More rest, less volume' },
+        { value: 'medium', label: 'Medium', description: 'Balanced workout' },
+        { value: 'high', label: 'High', description: 'Less rest, more volume' },
+      ];
+
+      return (
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-gray-700">Intensity</label>
+          <div className="grid grid-cols-3 gap-3">
+            {options.map(({ value, label, description }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onChange(value)}
+                className={`p-3 text-center rounded-lg border-2 transition-colors ${
+                  selected === value
+                    ? 'border-indigo-600 bg-indigo-50'
+                    : 'border-gray-200 bg-white hover:border-gray-300'
+                }`}
+              >
+                <div className={`font-medium ${selected === value ? 'text-indigo-700' : 'text-gray-900'}`}>
+                  {label}
+                </div>
+                <div className="text-xs text-gray-500 mt-1">{description}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function Timer({ workDuration, restDuration, rounds, exerciseName, onComplete }) {
+      const { state, start, pause, resume, reset, skip } = useTimer({
+        workDuration,
+        restDuration,
+        rounds,
+        onComplete,
+      });
+
+      const formatTime = (seconds) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+      };
+
+      const getPhaseColor = () => {
+        switch (state.phase) {
+          case 'work': return 'bg-green-500';
+          case 'rest': return 'bg-blue-500';
+          case 'complete': return 'bg-indigo-600';
+          default: return 'bg-gray-400';
+        }
+      };
+
+      const getPhaseLabel = () => {
+        switch (state.phase) {
+          case 'work': return 'WORK';
+          case 'rest': return 'REST';
+          case 'complete': return 'COMPLETE!';
+          default: return 'READY';
+        }
+      };
+
+      return (
+        <div className="bg-gray-900 rounded-2xl p-6 text-white text-center">
+          {exerciseName && <div className="text-lg text-gray-300 mb-2">{exerciseName}</div>}
+          <div className={`inline-block px-4 py-1 rounded-full text-sm font-bold mb-4 ${getPhaseColor()}`}>
+            {getPhaseLabel()}
+          </div>
+          <div className="text-7xl font-mono font-bold mb-4">{formatTime(state.timeRemaining)}</div>
+          <div className="text-xl text-gray-400 mb-6">Round {state.currentRound} of {state.totalRounds}</div>
+          <div className="w-full bg-gray-700 rounded-full h-2 mb-6">
+            <div
+              className={`h-2 rounded-full transition-all duration-1000 ${getPhaseColor()}`}
+              style={{ width: `${(state.timeRemaining / (state.phase === 'work' ? workDuration : restDuration)) * 100}%` }}
+            />
+          </div>
+          <div className="flex justify-center gap-3">
+            {!state.isRunning && state.phase === 'idle' && (
+              <button onClick={start} className="px-8 py-3 bg-green-500 hover:bg-green-600 rounded-lg font-bold text-lg transition-colors">
+                Start
+              </button>
+            )}
+            {state.isRunning && !state.isPaused && (
+              <button onClick={pause} className="px-6 py-3 bg-yellow-500 hover:bg-yellow-600 rounded-lg font-bold transition-colors">
+                Pause
+              </button>
+            )}
+            {state.isPaused && (
+              <button onClick={resume} className="px-6 py-3 bg-green-500 hover:bg-green-600 rounded-lg font-bold transition-colors">
+                Resume
+              </button>
+            )}
+            {state.isRunning && (
+              <button onClick={skip} className="px-6 py-3 bg-gray-600 hover:bg-gray-500 rounded-lg font-bold transition-colors">
+                Skip
+              </button>
+            )}
+            {(state.isRunning || state.phase === 'complete') && (
+              <button onClick={reset} className="px-6 py-3 bg-red-500 hover:bg-red-600 rounded-lg font-bold transition-colors">
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="mt-6 text-sm text-gray-500">
+            {workDuration}s work / {restDuration}s rest × {rounds} rounds
+          </div>
+        </div>
+      );
+    }
+
+    function ExerciseCard({ instance, index, onStartTimer }) {
+      const { exercise, sets, reps, duration, rest } = instance;
+      const [showCues, setShowCues] = useState(false);
+
+      return (
+        <div className="p-4 rounded-lg border-2 border-gray-200 bg-white hover:border-gray-300 transition-all">
+          <div className="flex items-start justify-between">
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-gray-400">{index + 1}.</span>
+                <h4 className="font-semibold text-gray-900">{exercise.name}</h4>
+                {exercise.formCues && (
+                  <button
+                    onClick={() => setShowCues(!showCues)}
+                    className="ml-1 text-xs px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full hover:bg-amber-200 transition-colors"
+                    title="Show form cues"
+                  >
+                    {showCues ? 'Hide cues' : 'Form cues'}
+                  </button>
+                )}
+              </div>
+              {exercise.description && (
+                <p className="text-sm text-gray-500 mt-1">{exercise.description}</p>
+              )}
+              {showCues && exercise.formCues && (
+                <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <div className="text-xs font-medium text-amber-800 mb-1">Form Cues:</div>
+                  <div className="text-sm text-amber-900">
+                    {exercise.formCues.split(' • ').map((cue, i) => (
+                      <div key={i} className="flex items-start gap-1">
+                        <span className="text-amber-500">•</span>
+                        <span>{cue}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-3 mt-2 text-sm">
+                <span className="inline-flex items-center px-2 py-1 bg-gray-100 rounded text-gray-700">
+                  {sets} {sets === 1 ? 'set' : 'sets'}
+                </span>
+                {(reps || duration) && (
+                  <span className="inline-flex items-center px-2 py-1 bg-gray-100 rounded text-gray-700">
+                    {formatReps(reps, duration)}
+                  </span>
+                )}
+                {rest > 0 && (
+                  <span className="inline-flex items-center px-2 py-1 bg-blue-50 rounded text-blue-700">
+                    Rest: {formatRest(rest)}
+                  </span>
+                )}
+              </div>
+            </div>
+            {duration && onStartTimer && (
+              <button
+                onClick={onStartTimer}
+                className="ml-3 p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                title="Start timer"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function WorkoutDisplay({ workout, onBack }) {
+      const [activeTimer, setActiveTimer] = useState(null);
+
+      const getCategoryStyles = (category) => {
+        switch (category) {
+          case 'sit': return 'bg-red-50 border-red-200 text-red-800';
+          case 'upper': return 'bg-purple-50 border-purple-200 text-purple-800';
+          case 'lower': return 'bg-indigo-50 border-indigo-200 text-indigo-800';
+          case 'plyo': return 'bg-orange-50 border-orange-200 text-orange-800';
+          case 'mobility': return 'bg-green-50 border-green-200 text-green-800';
+          default: return 'bg-gray-50 border-gray-200 text-gray-800';
+        }
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">{workout.name}</h2>
+              <p className="text-gray-500">{workout.totalDuration} min • {workout.intensity} intensity</p>
+            </div>
+            <button
+              onClick={onBack}
+              className="px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              ← New Workout
+            </button>
+          </div>
+
+          {activeTimer && activeTimer.block.intervalFormat && (
+            <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+              <div className="w-full max-w-md">
+                <Timer
+                  workDuration={activeTimer.block.intervalFormat.workDuration}
+                  restDuration={activeTimer.block.intervalFormat.restDuration}
+                  rounds={activeTimer.block.intervalFormat.rounds}
+                  exerciseName={activeTimer.block.exercises[activeTimer.exerciseIndex]?.exercise.name}
+                  onComplete={() => setActiveTimer(null)}
+                />
+                <button
+                  onClick={() => setActiveTimer(null)}
+                  className="w-full mt-4 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-medium transition-colors"
+                >
+                  Close Timer
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-6">
+            {workout.blocks.map(block => (
+              <div key={block.id} className={`rounded-xl border-2 overflow-hidden ${getCategoryStyles(block.category)}`}>
+                <div className="px-4 py-3 border-b border-current/10 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold">{block.name}</h3>
+                    <p className="text-sm opacity-75">
+                      ~{Math.round(block.totalDuration / 60)} min
+                      {block.intervalFormat && ` • ${block.intervalFormat.workDuration}/${block.intervalFormat.restDuration} × ${block.intervalFormat.rounds}`}
+                    </p>
+                  </div>
+                  {block.intervalFormat && (
+                    <button
+                      onClick={() => setActiveTimer({ block, exerciseIndex: 0 })}
+                      className="px-4 py-2 bg-white/80 hover:bg-white rounded-lg font-medium text-sm transition-colors"
+                    >
+                      Start Timer
+                    </button>
+                  )}
+                </div>
+                <div className="p-4 space-y-3 bg-white/50">
+                  {block.exercises.map((instance, index) => (
+                    <ExerciseCard
+                      key={`${block.id}-${instance.exercise.id}-${index}`}
+                      instance={instance}
+                      index={index}
+                      onStartTimer={block.intervalFormat ? () => setActiveTimer({ block, exerciseIndex: index }) : undefined}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="text-center py-6 text-gray-500 text-sm">
+            Remember: Rest is part of the prescription!<br />
+            Take 2-5 minutes between heavy sets.
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================
+    // MAIN APP
+    // ============================================
+
+    function App() {
+      const [view, setView] = useState('input');
+      const [equipment, setEquipment] = useState(['bodyweight']);
+      const [workoutTypes, setWorkoutTypes] = useState(['lower', 'upper']);
+      const [duration, setDuration] = useState(30);
+      const [intensity, setIntensity] = useState('medium');
+      const [workout, setWorkout] = useState(null);
+
+      const handleGenerate = () => {
+        const finalEquipment = equipment.length > 0 ? equipment : ['bodyweight'];
+        const generated = generateWorkout({
+          availableEquipment: finalEquipment,
+          durationMinutes: duration,
+          intensity,
+          selectedTypes: workoutTypes,
+        });
+        setWorkout(generated);
+        setView('workout');
+      };
+
+      return (
+        <div className="min-h-screen bg-gray-50">
+          <div className="max-w-2xl mx-auto px-4 py-8">
+            <header className="text-center mb-8">
+              <h1 className="text-3xl font-bold text-gray-900">Workout Planner</h1>
+              <p className="text-gray-500 mt-1">Based on "Next Level" by Stacy T. Sims</p>
+            </header>
+
+            {view === 'input' ? (
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-6">
+                <WorkoutTypeSelect selected={workoutTypes} onChange={setWorkoutTypes} />
+                <EquipmentSelect selected={equipment} onChange={setEquipment} />
+                <TimeSelect selected={duration} onChange={setDuration} />
+                <IntensitySelect selected={intensity} onChange={setIntensity} />
+                <button
+                  onClick={handleGenerate}
+                  className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-lg transition-colors"
+                >
+                  Generate Workout
+                </button>
+              </div>
+            ) : workout ? (
+              <WorkoutDisplay workout={workout} onBack={() => setView('input')} />
+            ) : null}
+
+            <footer className="text-center mt-8 text-sm text-gray-400">
+              Train smart. Rest well. Build strength.
+            </footer>
+          </div>
+        </div>
+      );
+    }
+
+    // Render
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
